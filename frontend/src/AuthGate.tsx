@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { getToken, setToken } from './auth'
+import { getToken, rememberPassword, setToken } from './auth'
 import PasswordInput from './PasswordInput'
 import './App.css'
 
@@ -30,6 +30,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           : 'Enter a valid email and a password of at least 8 characters.')
       }
       setToken(body.token)
+      rememberPassword(password)
       setLoggedIn(true)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not reach the server.')

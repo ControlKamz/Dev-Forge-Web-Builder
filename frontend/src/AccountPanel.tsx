@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { getToken, logout, setToken } from './auth'
+import { getPassword, getToken, logout, rememberPassword, setToken } from './auth'
 import PasswordInput from './PasswordInput'
 
 async function call(path: string, body?: object) {
@@ -45,6 +45,7 @@ export default function AccountPanel() {
     void run(async () => {
       const data = await call('change-password', { password: current, new_password: next })
       setToken(data.token)
+      rememberPassword(next)
       setCurrent('')
       setNext('')
       return 'Password changed.'
@@ -54,6 +55,10 @@ export default function AccountPanel() {
   return (
     <form className="settings-panel" onSubmit={change}>
       <div className="settings-heading"><div><h3>Account</h3><p>Signed in as {email}</p></div></div>
+      <label className="field-label" htmlFor="my-password">Your password</label>
+      {getPassword()
+        ? <PasswordInput id="my-password" autoComplete="off" readOnly value={getPassword()} />
+        : <p className="page-subtitle">To view it, log out and log in again.</p>}
       <label className="field-label" htmlFor="current-password">Current password</label>
       <PasswordInput id="current-password" autoComplete="current-password" required
         value={current} onChange={(event) => setCurrent(event.target.value)} />
