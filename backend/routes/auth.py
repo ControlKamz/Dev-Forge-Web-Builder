@@ -1,3 +1,4 @@
+import hashlib
 import os
 import secrets
 import sqlite3
@@ -41,9 +42,14 @@ class Credentials(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
+def password_version(user_id):
+    with get_connection() as db:
+        row = db.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    return hashlib.sha256(row["password_hash"].encode()).hexdigest()[:16] if row else ""
+
 def make_token(user_id):
     expires = datetime.now(timezone.utc) + timedelta(days=7)
-    return jwt.encode({"sub": user_id, "exp": expires}, secret_key(), algorithm="HS256")
+    return jwt.encode({"sub": user_id, "pv": password_version(user_id), "exp": expires}, secret_key(), algorithm="HS256")
 
 @router.post("/register", status_code=201)
 def register(data: Credentials):
@@ -77,15 +83,43 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
     if not credentials:
         raise HTTPException(401, "Please log in.")
     try:
-        user_id = jwt.decode(credentials.credentials, secret_key(), algorithms=["HS256"])["sub"]
+        claims = jwt.decode(credentials.credentials, secret_key(), algorithms=["HS256"])
+        user_id, version = claims["sub"], claims["pv"]
     except (jwt.InvalidTokenError, KeyError):
         raise HTTPException(401, "Please log in again.")
     with get_connection() as db:
         user = db.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
-    if not user:
+    if not user or version != password_version(user_id):
         raise HTTPException(401, "Please log in again.")
     return dict(user)
 
 @router.get("/me")
 def me(user=Depends(current_user)):
     return user
+
+class PasswordCheck(BaseModel):
+    password: str = Field(max_length=128)
+
+class PasswordChange(PasswordCheck):
+    new_password: str = Field(min_length=8, max_length=128)
+
+def require_password(user_id, password):
+    with get_connection() as db:
+        row = db.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    try:
+        hasher.verify(row["password_hash"], password)
+    except (VerificationError, InvalidHashError):
+        raise HTTPException(400, "That password is wrong.")
+
+@router.post("/check-password")
+def check_password(data: PasswordCheck, user=Depends(current_user)):
+    require_password(user["id"], data.password)
+    return {"correct": True}
+
+@router.post("/change-password")
+def change_password(data: PasswordChange, user=Depends(current_user)):
+    require_password(user["id"], data.password)
+    with get_connection() as db:
+        db.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                   (hasher.hash(data.new_password), user["id"]))
+    return {"token": make_token(user["id"])}

@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { getToken, setToken } from './auth'
+import PasswordInput from './PasswordInput'
 import './App.css'
 
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -48,7 +49,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <input id="email" className="form-input" type="email" autoComplete="email" required
           value={email} onChange={(event) => setEmail(event.target.value)} />
         <label className="field-label" htmlFor="password">Password <span>8+ CHARACTERS</span></label>
-        <input id="password" className="form-input" type="password" minLength={8} maxLength={128} required
+        <PasswordInput id="password" minLength={8} maxLength={128} required
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
           value={password} onChange={(event) => setPassword(event.target.value)} />
         <div className="modal-actions">

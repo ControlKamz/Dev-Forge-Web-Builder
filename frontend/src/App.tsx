@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import AccountPanel from './AccountPanel'
 import { getToken, logout } from './auth'
 
 type Project = {
@@ -598,7 +599,7 @@ function App() {
                 <div className="settings-row"><span>Projects loaded</span><strong>{projects.length}</strong></div>
                 <button className="secondary-button" onClick={() => void loadData()}><RefreshCw size={16} /> Test connection</button>
               </div>
-              <p className="settings-note">Account management, billing, deployment credentials and advanced security settings will be added when those services are implemented. They are not enabled yet.</p>
+              <AccountPanel />
             </section>
           )}
         </div>
