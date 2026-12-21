@@ -239,3 +239,12 @@ h1 span { color: #a78bfa; }
   width: 100%;
   margin-bottom: 18px;
 }
+
+/* Web editor, to the right of the preview */
+.editor-workspace.has-web-editor { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 280px; }
+.editor-workspace-preview-only.has-web-editor { grid-template-columns: minmax(0,1fr) 300px !important; }
+.web-editor { max-height: 720px; }
+.web-editor-body { overflow-y: auto; padding: 0 14px 16px; }
+@media (max-width: 1050px) {
+  .editor-workspace.has-web-editor { grid-template-columns: minmax(0,1fr) !important; }
+}

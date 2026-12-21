@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import WebEditor from './WebEditor'
 import PlanPanel from './PlanPanel'
 import AccountPanel from './AccountPanel'
 import { getToken, logout } from './auth'
@@ -109,6 +110,7 @@ function App() {
   const [saving, setSaving] = useState(false)
   const [previewKey, setPreviewKey] = useState(0)
   const [showCodeEditor, setShowCodeEditor] = useState(true)
+  const [showWebEditor, setShowWebEditor] = useState(true)
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
 
   const loadData = useCallback(async () => {
@@ -523,6 +525,9 @@ function App() {
                   <button className="secondary-button" onClick={() => setShowCodeEditor((visible) => !visible)}>
                     <Code2 size={15} /> {showCodeEditor ? 'Hide code editor' : 'Show code editor'}
                   </button>
+                  <button className="secondary-button" onClick={() => setShowWebEditor((visible) => !visible)}>
+                    {showWebEditor ? 'Hide web editor' : 'Show web editor'}
+                  </button>
                   <button className="secondary-button" onClick={() => setPreviewKey((key) => key + 1)}>
                     <RefreshCw size={15} /> Refresh preview
                   </button>
@@ -533,7 +538,7 @@ function App() {
                 </div>
               </div>
 
-              <div className={showCodeEditor ? 'editor-workspace' : 'editor-workspace editor-workspace-preview-only'}>
+              <div className={`editor-workspace${showCodeEditor ? '' : ' editor-workspace-preview-only'}${showWebEditor ? ' has-web-editor' : ''}`}>
                 {showCodeEditor && <section className="editor-code-panel">
                   <div className="editor-panel-top">
                     <div><Code2 size={16} /><strong>CODE EDITOR</strong></div>
@@ -584,6 +589,9 @@ function App() {
                     srcDoc={previewDocument}
                   />
                 </section>
+
+                {showWebEditor && <WebEditor html={activeProject.html} css={activeProject.css}
+                  onChange={(changes) => setActiveProject((project) => project && { ...project, ...changes })} />}
               </div>
             </section>
           )}
