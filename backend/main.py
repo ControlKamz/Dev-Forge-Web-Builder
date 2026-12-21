@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from backend.database import initialize_database
+from backend.routes.auth import router as auth_router, initialize_auth
 from backend.routes.projects import router as projects_router
 from backend.routes.templates import router as templates_router
 from backend.routes.publishing import router as publishing_router, initialize_publishing
@@ -14,6 +15,7 @@ from backend.routes.publishing import router as publishing_router, initialize_pu
 async def lifespan(app: FastAPI):
     initialize_database()
     initialize_publishing()
+    initialize_auth()
     yield
 
 app = FastAPI(
@@ -28,9 +30,10 @@ app.add_middleware(
     allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
+app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(templates_router)
 app.include_router(publishing_router)
