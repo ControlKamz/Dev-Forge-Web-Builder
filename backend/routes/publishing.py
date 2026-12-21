@@ -8,10 +8,12 @@ from uuid import uuid4
 
 import dns.resolver
 
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import Depends, APIRouter, HTTPException, Header
 from pydantic import BaseModel, Field
 
 from backend.database import get_connection
+
+from backend.ownership import owned_project
 
 router = APIRouter(prefix="/api", tags=["Publishing"])
 
@@ -89,7 +91,7 @@ def available_credits():
         """).fetchone()
         return result[0]
 
-@router.post("/domains/{project_id}/request")
+@router.post("/domains/{project_id}/request", dependencies=[Depends(owned_project)])
 def request_domain(project_id: str, request: DomainRequest):
     domain = request.domain.lower().strip().rstrip(".")
 
@@ -134,7 +136,7 @@ def request_domain(project_id: str, request: DomainRequest):
         "instructions": "Add this TXT record to your domain DNS settings."
     }
 
-@router.post("/domains/{project_id}/verify")
+@router.post("/domains/{project_id}/verify", dependencies=[Depends(owned_project)])
 def verify_domain(project_id: str):
     with get_connection() as db:
         record = db.execute("""
@@ -178,7 +180,7 @@ def verify_domain(project_id: str):
         "message": "Domain control successfully verified."
     }
 
-@router.get("/publishing/{project_id}/eligibility")
+@router.get("/publishing/{project_id}/eligibility", dependencies=[Depends(owned_project)])
 def publishing_eligibility(project_id: str):
     with get_connection() as db:
         project = db.execute(
@@ -203,7 +205,7 @@ def publishing_eligibility(project_id: str):
         }
     }
 
-@router.post("/publishing/{project_id}/publish")
+@router.post("/publishing/{project_id}/publish", dependencies=[Depends(owned_project)])
 def publish_project(project_id: str):
     with get_connection() as db:
         project = db.execute(

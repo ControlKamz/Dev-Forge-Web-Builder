@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from backend.database import initialize_database
+from backend.ownership import initialize_ownership
 from backend.routes.auth import router as auth_router, initialize_auth
 from backend.routes.projects import router as projects_router
 from backend.routes.templates import router as templates_router
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     initialize_database()
     initialize_publishing()
     initialize_auth()
+    initialize_ownership()
     yield
 
 app = FastAPI(

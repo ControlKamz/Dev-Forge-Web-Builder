@@ -1,10 +1,12 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from backend.database import get_connection
+from backend.ownership import owned_project
+from backend.routes.auth import current_user
 
 router = APIRouter(prefix="/api/projects", tags=["Projects"])
 
@@ -26,18 +28,25 @@ def project_dict(row):
     return dict(row)
 
 @router.get("")
-def list_projects():
+def list_projects(user=Depends(current_user)):
     with get_connection() as db:
+        # Projects made before accounts existed go to the first account.
+        db.execute(
+            "UPDATE projects SET owner_id = ? WHERE owner_id IS NULL AND ? = "
+            "(SELECT id FROM users ORDER BY created_at, id LIMIT 1)",
+            (user["id"], user["id"]),
+        )
         rows = db.execute("""
             SELECT id, name, description, created_at, updated_at
             FROM projects
+            WHERE owner_id = ?
             ORDER BY updated_at DESC
-        """).fetchall()
+        """, (user["id"],)).fetchall()
 
     return {"projects": [project_dict(row) for row in rows]}
 
 @router.post("", status_code=201)
-def create_project(project: ProjectCreate):
+def create_project(project: ProjectCreate, user=Depends(current_user)):
     project_id = str(uuid4())
     now = timestamp()
 
@@ -71,6 +80,11 @@ def create_project(project: ProjectCreate):
             now
         ))
 
+        db.execute(
+            "UPDATE projects SET owner_id = ? WHERE id = ?",
+            (user["id"], project_id),
+        )
+
         row = db.execute(
             "SELECT * FROM projects WHERE id = ?",
             (project_id,)
@@ -78,7 +92,7 @@ def create_project(project: ProjectCreate):
 
     return project_dict(row)
 
-@router.get("/{project_id}")
+@router.get("/{project_id}", dependencies=[Depends(owned_project)])
 def get_project(project_id: str):
     with get_connection() as db:
         row = db.execute(
@@ -91,7 +105,7 @@ def get_project(project_id: str):
 
     return project_dict(row)
 
-@router.put("/{project_id}")
+@router.put("/{project_id}", dependencies=[Depends(owned_project)])
 def update_project(project_id: str, update: ProjectUpdate):
     changes = update.model_dump(exclude_unset=True)
 
@@ -128,7 +142,7 @@ def update_project(project_id: str, update: ProjectUpdate):
 
     return project_dict(row)
 
-@router.delete("/{project_id}", status_code=204)
+@router.delete("/{project_id}", dependencies=[Depends(owned_project)], status_code=204)
 def delete_project(project_id: str):
     with get_connection() as db:
         cursor = db.execute(

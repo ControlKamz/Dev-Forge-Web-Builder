@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import { getToken, logout } from './auth'
 
 type Project = {
   id: string
@@ -55,9 +56,12 @@ async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${getToken()}`,
       ...options?.headers,
     },
   })
+
+  if (response.status === 401) logout()
 
   if (!response.ok) {
     let message = `Request failed (${response.status})`
@@ -350,7 +354,7 @@ function App() {
             <button className="icon-button" title="Refresh data" onClick={() => void loadData()}>
               <RefreshCw size={17} />
             </button>
-            <div className="avatar">DF</div>
+            <button className="secondary-button" onClick={logout}>Log out</button>
           </div>
         </header>
 
