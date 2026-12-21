@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import PublishPanel from './PublishPanel'
 import WebEditor from './WebEditor'
 import PlanPanel from './PlanPanel'
 import AccountPanel from './AccountPanel'
@@ -537,6 +538,8 @@ function App() {
                   </button>
                 </div>
               </div>
+
+              <PublishPanel key={activeProject.id} projectId={activeProject.id} />
 
               <div className={`editor-workspace${showCodeEditor ? '' : ' editor-workspace-preview-only'}${showWebEditor ? ' has-web-editor' : ''}`}>
                 {showCodeEditor && <section className="editor-code-panel">
