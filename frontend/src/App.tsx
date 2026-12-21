@@ -102,6 +102,8 @@ function App() {
   const [editorTab, setEditorTab] = useState<EditorTab>('html')
   const [saving, setSaving] = useState(false)
   const [previewKey, setPreviewKey] = useState(0)
+  const [showCodeEditor, setShowCodeEditor] = useState(true)
+  const [selectedTemplateId, setSelectedTemplateId] = useState('')
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -157,7 +159,11 @@ function App() {
   }, [activeProject, previewKey])
 
   async function createProject(template?: Template) {
-    const name = (projectName || template?.name || '').trim()
+    if (!template) {
+      setError('Please choose a template before creating your website.')
+      return
+    }
+    const name = (projectName || template.name || '').trim()
     if (!name) {
       setError('Please enter a project name.')
       return
@@ -189,9 +195,11 @@ function App() {
 
       setProjectName('')
       setProjectDescription('')
+      setSelectedTemplateId('')
       setShowCreate(false)
       setActiveProject(editorProject)
       setEditorTab('html')
+      setShowCodeEditor(true)
       setView('editor')
       setNotice(`"${name}" was created. You can start editing.`)
       await loadData()
@@ -239,6 +247,7 @@ function App() {
       const fullProject = await apiRequest<EditorProject>(`/projects/${project.id}`)
       setActiveProject(fullProject)
       setEditorTab('html')
+      setShowCodeEditor(true)
       setView('editor')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not open this project.')
@@ -257,6 +266,7 @@ function App() {
       const saved = await apiRequest<EditorProject>(`/projects/${activeProject.id}`, {
         method: 'PUT',
         body: JSON.stringify({
+          name: activeProject.name,
           html: activeProject.html,
           css: activeProject.css,
           javascript: activeProject.javascript,
@@ -497,11 +507,16 @@ function App() {
               <div className="editor-heading">
                 <div>
                   <div className="eyebrow"><span className="eyebrow-line" /> WEBSITE WORKSPACE</div>
-                  <h1>{activeProject.name}<span>.</span></h1>
-                  <p className="page-subtitle">Edit your code and see your website preview.</p>
+                  <input className="editor-name-input" aria-label="Project name"
+                    maxLength={100} value={activeProject.name}
+                    onChange={(event) => setActiveProject({ ...activeProject, name: event.target.value })} />
+                  <p className="page-subtitle">Edit your project name, code and website preview.</p>
                 </div>
                 <div className="editor-actions">
                   <button className="secondary-button" onClick={() => navigate('projects')}>Back to projects</button>
+                  <button className="secondary-button" onClick={() => setShowCodeEditor((visible) => !visible)}>
+                    <Code2 size={15} /> {showCodeEditor ? 'Hide code editor' : 'Show code editor'}
+                  </button>
                   <button className="secondary-button" onClick={() => setPreviewKey((key) => key + 1)}>
                     <RefreshCw size={15} /> Refresh preview
                   </button>
@@ -512,8 +527,8 @@ function App() {
                 </div>
               </div>
 
-              <div className="editor-workspace">
-                <section className="editor-code-panel">
+              <div className={showCodeEditor ? 'editor-workspace' : 'editor-workspace editor-workspace-preview-only'}>
+                {showCodeEditor && <section className="editor-code-panel">
                   <div className="editor-panel-top">
                     <div><Code2 size={16} /><strong>CODE EDITOR</strong></div>
                     <span>{editorTab.toUpperCase()}</span>
@@ -547,7 +562,7 @@ function App() {
                   <div className="editor-code-footer">
                     {activeProject[editorTab].split('\n').length} lines · Click Save project to keep your changes.
                   </div>
-                </section>
+                </section>}
 
                 <section className="editor-preview-panel">
                   <div className="editor-panel-top">
@@ -599,14 +614,32 @@ function App() {
               <div><span className="modal-icon"><Plus size={19} /></span><h2 id="create-title">Create a project</h2></div>
               <button className="icon-button" onClick={() => setShowCreate(false)} aria-label="Close"><X size={19} /></button>
             </div>
-            <p className="modal-description">Give your new website a name and a little direction.</p>
+            <p className="modal-description">Choose a template, then name your new website.</p>
+            <label className="field-label" htmlFor="project-template">Choose a template</label>
+            <select id="project-template" className="form-input template-select"
+              value={selectedTemplateId}
+              onChange={(event) => {
+                const template = templates.find((item) => item.id === event.target.value)
+                setSelectedTemplateId(event.target.value)
+                if (template) {
+                  setProjectName(template.name)
+                  setProjectDescription(template.description)
+                }
+              }} required>
+              <option value="">Select a template...</option>
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>{template.name} · {template.category}</option>
+              ))}
+            </select>
             <label className="field-label" htmlFor="project-name">Project name</label>
             <input id="project-name" className="form-input" autoFocus maxLength={100} value={projectName} onChange={(event) => setProjectName(event.target.value)} placeholder="My awesome website" />
             <label className="field-label" htmlFor="project-description">Description <span>OPTIONAL</span></label>
             <textarea id="project-description" className="form-input description-input" maxLength={1000} value={projectDescription} onChange={(event) => setProjectDescription(event.target.value)} placeholder="What are you building?" />
             <div className="modal-actions">
               <button className="secondary-button" onClick={() => setShowCreate(false)} disabled={busy}>Cancel</button>
-              <button className="primary-button" onClick={() => void createProject()} disabled={busy || !projectName.trim()}>
+              <button className="primary-button"
+                onClick={() => void createProject(templates.find((template) => template.id === selectedTemplateId))}
+                disabled={busy || !selectedTemplateId || !projectName.trim()}>
                 {busy ? <LoaderCircle className="spin" size={17} /> : <Plus size={17} />}
                 Create project
               </button>
