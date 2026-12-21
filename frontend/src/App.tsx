@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import PlanPanel from './PlanPanel'
 import AccountPanel from './AccountPanel'
 import { getToken, logout } from './auth'
 
@@ -600,6 +601,7 @@ function App() {
                 <button className="secondary-button" onClick={() => void loadData()}><RefreshCw size={16} /> Test connection</button>
               </div>
               <AccountPanel />
+              <PlanPanel />
             </section>
           )}
         </div>

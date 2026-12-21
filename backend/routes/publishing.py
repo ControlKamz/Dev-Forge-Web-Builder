@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from backend.database import get_connection
 
 from backend.ownership import owned_project
+from backend.routes.auth import current_user
 
 router = APIRouter(prefix="/api", tags=["Publishing"])
 
@@ -83,12 +84,12 @@ def domain_exists(project_id):
             (project_id,)
         ).fetchone()
 
-def available_credits():
+def available_credits(user_id):
     with get_connection() as db:
         result = db.execute("""
             SELECT COALESCE(SUM(total_credits-used_credits), 0)
-            FROM packages WHERE status = 'paid'
-        """).fetchone()
+            FROM packages WHERE status = 'paid' AND owner_id = ?
+        """, (user_id,)).fetchone()
         return result[0]
 
 @router.post("/domains/{project_id}/request", dependencies=[Depends(owned_project)])
@@ -181,7 +182,7 @@ def verify_domain(project_id: str):
     }
 
 @router.get("/publishing/{project_id}/eligibility", dependencies=[Depends(owned_project)])
-def publishing_eligibility(project_id: str):
+def publishing_eligibility(project_id: str, user=Depends(current_user)):
     with get_connection() as db:
         project = db.execute(
             "SELECT id FROM projects WHERE id = ?", (project_id,)
@@ -191,7 +192,7 @@ def publishing_eligibility(project_id: str):
         raise HTTPException(404, "Project not found")
 
     domain = domain_exists(project_id)
-    credits = available_credits()
+    credits = available_credits(user["id"])
 
     return {
         "can_publish": bool(domain and credits > 0),
@@ -206,7 +207,7 @@ def publishing_eligibility(project_id: str):
     }
 
 @router.post("/publishing/{project_id}/publish", dependencies=[Depends(owned_project)])
-def publish_project(project_id: str):
+def publish_project(project_id: str, user=Depends(current_user)):
     with get_connection() as db:
         project = db.execute(
             "SELECT id FROM projects WHERE id = ?", (project_id,)
@@ -246,12 +247,13 @@ def publish_project(project_id: str):
         package = db.execute("""
             SELECT * FROM packages
             WHERE status = 'paid' AND used_credits < total_credits
+              AND owner_id = ?
             ORDER BY created_at ASC LIMIT 1
-        """).fetchone()
+        """, (user["id"],)).fetchone()
 
         if not package:
             raise HTTPException(
-                403, "Publishing blocked: purchase the £10 website package."
+                403, "Publishing blocked: add a website plan in Settings."
             )
 
         publication_id = str(uuid4())
@@ -272,57 +274,4 @@ def publish_project(project_id: str):
         "publication_id": publication_id,
         "domain": domain["domain"],
         "message": "Publishing eligibility passed. A hosting deployment provider must complete the actual deployment."
-    }
-
-@router.post("/billing/webhook")
-def payment_webhook(
-    payment: PaymentWebhook,
-    x_devforge_signature: str = Header(default="")
-):
-    secret = os.getenv("PAYMENT_WEBHOOK_SECRET")
-
-    if not secret:
-        raise HTTPException(503, "Payment provider is not configured.")
-
-    body = payment.model_dump_json().encode()
-    expected = hmac.new(
-        secret.encode(), body, hashlib.sha256
-    ).hexdigest()
-
-    if not hmac.compare_digest(expected, x_devforge_signature):
-        raise HTTPException(401, "Invalid payment signature")
-
-    if payment.event != "payment.succeeded":
-        return {"received": True, "processed": False}
-
-    if payment.status != "paid" or payment.amount_gbp != PACKAGE_PRICE_GBP:
-        raise HTTPException(400, "Payment does not match the package.")
-
-    with get_connection() as db:
-        existing = db.execute(
-            "SELECT id FROM packages WHERE payment_reference = ?",
-            (payment.payment_reference,)
-        ).fetchone()
-
-        if existing:
-            return {"received": True, "already_processed": True}
-
-        db.execute("""
-            INSERT INTO packages
-            (id, status, amount_gbp, total_credits,
-             payment_reference, created_at)
-            VALUES (?, 'paid', 10, 3, ?, ?)
-        """, (str(uuid4()), payment.payment_reference, now()))
-
-    return {"received": True, "credits_added": 3}
-
-@router.get("/billing/status")
-def billing_status():
-    return {
-        "package_price_gbp": 10,
-        "websites_per_package": 3,
-        "available_credits": available_credits(),
-        "payment_provider_configured": bool(
-            os.getenv("PAYMENT_WEBHOOK_SECRET")
-        )
     }
