@@ -1,15 +1,19 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from backend.database import initialize_database
 from backend.routes.projects import router as projects_router
 from backend.routes.templates import router as templates_router
+from backend.routes.publishing import router as publishing_router, initialize_publishing
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
+    initialize_publishing()
     yield
 
 app = FastAPI(
@@ -29,6 +33,7 @@ app.add_middleware(
 
 app.include_router(projects_router)
 app.include_router(templates_router)
+app.include_router(publishing_router)
 
 @app.get("/api/health", tags=["System"])
 def health():
@@ -45,3 +50,10 @@ def api_info():
         "version": app.version,
         "documentation": "/docs"
     }
+
+
+# Serve the React production frontend from the same application and port.
+FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+if FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")

@@ -3,3 +3,14 @@ uvicorn[standard]>=0.30,<1
 pydantic>=2.8,<3
 httpx>=0.27,<1
 pytest>=8,<10
+
+# DEV FORGE additional runtime dependencies
+dnspython>=2.7,<3
+python-multipart>=0.0.20,<1
+argon2-cffi>=23.1,<26
+PyJWT>=2.10,<3
+email-validator>=2.2,<3
+
+# Development and testing
+pytest-asyncio>=1,<2
+ruff>=0.14,<1

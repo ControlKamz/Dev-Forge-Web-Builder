@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local data, backups and reports
+data/
+.devforge-backups/
+codespace-report.txt
